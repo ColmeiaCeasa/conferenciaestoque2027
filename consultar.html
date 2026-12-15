@@ -119,6 +119,7 @@
     .btn-pdf { background: #1976D2; color: white; }
     .btn-editar { background: #f59e0b; color: white; padding: 5px 8px; font-size: 12px; }
     .btn-excluir { background: #d32f2f; color: white; padding: 5px 8px; font-size: 12px; }
+    .btn-excluir-lote { background: #b91c1c; color: white; }
 
     .resumo-cards {
       display: grid;
@@ -288,6 +289,7 @@
       <button class="btn-buscar" onclick="buscarLancamentos()">🔍 Consultar</button>
       <button class="btn-hoje" onclick="filtrarHoje()">📅 Lançamentos do Dia</button>
       <button class="btn-relatorio" onclick="gerarRelatorio()">📄 Gerar Relatório</button>
+      <button class="btn-excluir-lote" onclick="excluirSelecionados()">🗑️ Excluir Selecionados</button>
       <button id="btnMostrarTodos" class="btn-hoje" style="display:none;" onclick="mostrarTodosFiltrados()">↩️ Mostrar Todos Filtrados</button>
       <span id="contadorSelecao" class="contador-selecao">Selecionados: 0</span>
     </div>
@@ -392,7 +394,7 @@
 </div>
 
 <script>
-  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzEwND0LXZKrRnfgnVxs-iU6XWhnWSR1o8OfTQSVhC1PkKDKqBnAPhD1pHbiJbYv3CL/exec";
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzfVFZ14_CR_yPnytiSSBJYhdJLAU7wv7Kds65xlcP8v0bJqU3Yvlp-K1O0b4s-K-0E/exec";
   let lancamentosCarregados = [];
   let idsSelecionados = new Set();
   let exibirApenasSelecionados = false;
@@ -657,6 +659,35 @@
       alert("🗑️ Lançamento excluído!");
     } catch (err) {
       alert("❌ Erro ao excluir: " + err.message);
+    }
+  }
+
+  async function excluirSelecionados() {
+    const selecionados = obterSelecionadosFiltrados();
+    if (selecionados.length === 0) {
+      alert("⚠️ Selecione ao menos um lançamento na caixa de seleção para excluir.");
+      return;
+    }
+
+    if (!confirm(`⚠️ Deseja realmente excluir ${selecionados.length} lançamento(s) selecionado(s)? Essa ação não pode ser desfeita.`)) {
+      return;
+    }
+
+    try {
+      const ids = selecionados.map(item => item.id);
+      const resp = await fetch(SCRIPT_URL, {
+        method: "POST",
+        redirect: "follow",
+        body: JSON.stringify({ acao: "excluirLote", ids: ids })
+      });
+      const data = JSON.parse(await resp.text());
+      if (data.status === "erro") throw new Error(data.mensagem);
+
+      ids.forEach(id => idsSelecionados.delete(id));
+      await buscarLancamentos();
+      alert(`✅ ${data.excluidos ?? ids.length} lançamento(s) excluído(s)!`);
+    } catch (err) {
+      alert("❌ Erro ao excluir selecionados: " + err.message);
     }
   }
 
