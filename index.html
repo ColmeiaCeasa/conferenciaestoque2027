@@ -87,6 +87,64 @@
       padding: 6px 0;
     }
 
+    .barra-padrao {
+      display: none;
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      border-radius: 8px;
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+    .barra-padrao.visivel {
+      display: block;
+    }
+    .barra-padrao-titulo {
+      font-size: 11px;
+      font-weight: bold;
+      color: #075E54;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-aplicar-todos {
+      background: #075E54;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .barra-padrao-campos {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .padrao-campo {
+      flex: 1 1 130px;
+      display: flex;
+      flex-direction: column;
+    }
+    .padrao-campo label {
+      font-size: 9px;
+      font-weight: bold;
+      color: #374151;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .padrao-campo input {
+      width: 100%;
+      padding: 5px 7px;
+      border: 1px solid #86efac;
+      border-radius: 5px;
+      font-size: 12px;
+      background: #fff;
+      box-sizing: border-box;
+    }
+
     .item-row {
       background: white; border-radius: 6px; margin-bottom: 4px; padding: 6px 10px;
       display: flex; flex-direction: column;
@@ -220,6 +278,40 @@
 
 <div class="scrollable-content">
   <div class="container">
+    <div id="barraPadraoEntrada" class="barra-padrao">
+      <div class="barra-padrao-titulo">
+        <span>⚡ Padrão da Entrada (preenche automaticamente ao digitar qtd.)</span>
+        <button type="button" class="btn-aplicar-todos" onclick="aplicarPadraoEntradaNosPreenchidos()">Aplicar nos itens</button>
+      </div>
+      <div class="barra-padrao-campos">
+        <div class="padrao-campo">
+          <label>Fornecedor padrão</label>
+          <input type="text" id="padraoFornecedor" list="listaFornecedores" placeholder="Ex: Sítio Boa Vista" oninput="sincronizarPadraoEntrada()">
+        </div>
+        <div class="padrao-campo">
+          <label>Nº NF padrão</label>
+          <input type="text" id="padraoNF" list="listaNFs" placeholder="Ex: 45890" oninput="sincronizarPadraoEntrada()">
+        </div>
+      </div>
+    </div>
+
+    <div id="barraPadraoSaida" class="barra-padrao">
+      <div class="barra-padrao-titulo">
+        <span>⚡ Padrão da Saída (preenche automaticamente ao digitar qtd.)</span>
+        <button type="button" class="btn-aplicar-todos" onclick="aplicarPadraoSaidaNosPreenchidos()">Aplicar nos itens</button>
+      </div>
+      <div class="barra-padrao-campos">
+        <div class="padrao-campo">
+          <label>Destino padrão / Para onde sai</label>
+          <input type="text" id="padraoDestino" list="listaDestinos" placeholder="Ex: CD, Box 02, Cliente..." oninput="sincronizarPadraoSaida()">
+        </div>
+      </div>
+    </div>
+
+    <datalist id="listaFornecedores"></datalist>
+    <datalist id="listaNFs"></datalist>
+    <datalist id="listaDestinos"></datalist>
+
     <div id="listaProdutos" class="modo-estoque"></div>
   </div>
 </div>
@@ -250,11 +342,59 @@
 
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzEwND0LXZKrRnfgnVxs-iU6XWhnWSR1o8OfTQSVhC1PkKDKqBnAPhD1pHbiJbYv3CL/exec";
+  const STORAGE_KEY_EXTRAS = "colmeia_historico_extras_v1";
 
   let dadosProdutos = [];
   let itensColetados = [];
   let mensagemFinal = "";
   let salvando = false;
+
+  function carregarHistoricoExtras() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_EXTRAS);
+      const hist = raw ? JSON.parse(raw) : { fornecedores: [], nfs: [], destinos: [] };
+      preencherDatalist("listaFornecedores", hist.fornecedores || []);
+      preencherDatalist("listaNFs", hist.nfs || []);
+      preencherDatalist("listaDestinos", hist.destinos || []);
+    } catch (e) {}
+  }
+
+  function preencherDatalist(id, lista) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = lista.map(v => `<option value="${v.replace(/"/g, '&quot;')}"></option>`).join("");
+  }
+
+  function salvarHistoricoExtras(itens) {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_EXTRAS);
+      const hist = raw ? JSON.parse(raw) : { fornecedores: [], nfs: [], destinos: [] };
+
+      const addUnico = (arr, val) => {
+        const limpo = (val || "").trim();
+        if (!limpo) return arr;
+        const semDuplicado = arr.filter(x => x.toLowerCase() !== limpo.toLowerCase());
+        return [limpo, ...semDuplicado].slice(0, 20);
+      };
+
+      const fornPadrao = document.getElementById("padraoFornecedor")?.value || "";
+      const nfPadrao = document.getElementById("padraoNF")?.value || "";
+      const destPadrao = document.getElementById("padraoDestino")?.value || "";
+
+      hist.fornecedores = addUnico(hist.fornecedores, fornPadrao);
+      hist.nfs = addUnico(hist.nfs, nfPadrao);
+      hist.destinos = addUnico(hist.destinos, destPadrao);
+
+      itens.forEach(item => {
+        hist.fornecedores = addUnico(hist.fornecedores, item.fornecedor);
+        hist.nfs = addUnico(hist.nfs, item.notaFiscal);
+        hist.destinos = addUnico(hist.destinos, item.destino);
+      });
+
+      localStorage.setItem(STORAGE_KEY_EXTRAS, JSON.stringify(hist));
+      carregarHistoricoExtras();
+    } catch (e) {}
+  }
 
   function obterDataISO(dateObj = new Date()) {
     const ano = dateObj.getFullYear();
@@ -271,6 +411,12 @@
 
   atualizarDataHora();
   setInterval(atualizarDataHora, 60000);
+  carregarHistoricoExtras();
+
+  function atualizarBarrasPadrao(aba) {
+    document.getElementById('barraPadraoEntrada').classList.toggle('visivel', aba === 'entrada');
+    document.getElementById('barraPadraoSaida').classList.toggle('visivel', aba === 'saida');
+  }
 
   function mudarAba(aba) {
     const lista = document.getElementById('listaProdutos');
@@ -279,6 +425,74 @@
     ['estoque', 'entrada', 'saida', 'reposicao', 'quebra'].forEach(id => {
       const btnId = `btn${id.charAt(0).toUpperCase() + id.slice(1)}`;
       document.getElementById(btnId).classList.toggle('active', id === aba);
+    });
+
+    atualizarBarrasPadrao(aba);
+  }
+
+  function sincronizarPadraoEntrada() {
+    const fornPadrao = document.getElementById('padraoFornecedor').value;
+    const nfPadrao = document.getElementById('padraoNF').value;
+
+    dadosProdutos.forEach((_, index) => {
+      const entQtd = Number(document.getElementById(`ent-${index}`)?.value || 0);
+      if (entQtd > 0) {
+        const fornInput = document.getElementById(`forn-${index}`);
+        const nfInput = document.getElementById(`nf-${index}`);
+        if (fornInput && fornPadrao && !fornInput.dataset.editadoManual) {
+          fornInput.value = fornPadrao;
+        }
+        if (nfInput && nfPadrao && !nfInput.dataset.editadoManual) {
+          nfInput.value = nfPadrao;
+        }
+      }
+    });
+  }
+
+  function aplicarPadraoEntradaNosPreenchidos() {
+    const fornPadrao = document.getElementById('padraoFornecedor').value;
+    const nfPadrao = document.getElementById('padraoNF').value;
+    dadosProdutos.forEach((_, index) => {
+      const entQtd = Number(document.getElementById(`ent-${index}`)?.value || 0);
+      if (entQtd > 0) {
+        const fornInput = document.getElementById(`forn-${index}`);
+        const nfInput = document.getElementById(`nf-${index}`);
+        if (fornInput && fornPadrao) {
+          fornInput.value = fornPadrao;
+          fornInput.dataset.editadoManual = "";
+        }
+        if (nfInput && nfPadrao) {
+          nfInput.value = nfPadrao;
+          nfInput.dataset.editadoManual = "";
+        }
+      }
+    });
+  }
+
+  function sincronizarPadraoSaida() {
+    const destPadrao = document.getElementById('padraoDestino').value;
+    dadosProdutos.forEach((_, index) => {
+      const saiQtd = Number(document.getElementById(`sai-${index}`)?.value || 0);
+      if (saiQtd > 0) {
+        const destInput = document.getElementById(`dest-${index}`);
+        if (destInput && destPadrao && !destInput.dataset.editadoManual) {
+          destInput.value = destPadrao;
+        }
+      }
+    });
+  }
+
+  function aplicarPadraoSaidaNosPreenchidos() {
+    const destPadrao = document.getElementById('padraoDestino').value;
+    dadosProdutos.forEach((_, index) => {
+      const saiQtd = Number(document.getElementById(`sai-${index}`)?.value || 0);
+      if (saiQtd > 0) {
+        const destInput = document.getElementById(`dest-${index}`);
+        if (destInput && destPadrao) {
+          destInput.value = destPadrao;
+          destInput.dataset.editadoManual = "";
+        }
+      }
     });
   }
 
@@ -302,11 +516,24 @@
     const boxEntradaExtra = document.getElementById(`extra-ent-${index}`);
     if (boxEntradaExtra) {
       boxEntradaExtra.classList.toggle('visivel', entrada > 0);
+      if (entrada > 0) {
+        const fornPadrao = document.getElementById('padraoFornecedor')?.value || "";
+        const nfPadrao = document.getElementById('padraoNF')?.value || "";
+        const fornInput = document.getElementById(`forn-${index}`);
+        const nfInput = document.getElementById(`nf-${index}`);
+        if (fornInput && !fornInput.value && fornPadrao) fornInput.value = fornPadrao;
+        if (nfInput && !nfInput.value && nfPadrao) nfInput.value = nfPadrao;
+      }
     }
 
     const boxSaidaExtra = document.getElementById(`extra-sai-${index}`);
     if (boxSaidaExtra) {
       boxSaidaExtra.classList.toggle('visivel', saida > 0);
+      if (saida > 0) {
+        const destPadrao = document.getElementById('padraoDestino')?.value || "";
+        const destInput = document.getElementById(`dest-${index}`);
+        if (destInput && !destInput.value && destPadrao) destInput.value = destPadrao;
+      }
     }
   }
 
@@ -384,18 +611,18 @@
             <div id="extra-ent-${index}" class="detalhes-extra box-entrada">
               <div class="extra-campo">
                 <label>Fornecedor (opcional)</label>
-                <input type="text" id="forn-${index}" placeholder="Nome do fornecedor">
+                <input type="text" id="forn-${index}" list="listaFornecedores" placeholder="Nome do fornecedor" oninput="this.dataset.editadoManual='1'">
               </div>
               <div class="extra-campo">
                 <label>Nº Nota Fiscal (opcional)</label>
-                <input type="text" id="nf-${index}" placeholder="Ex: 12345">
+                <input type="text" id="nf-${index}" list="listaNFs" placeholder="Ex: 12345" oninput="this.dataset.editadoManual='1'">
               </div>
             </div>
 
             <div id="extra-sai-${index}" class="detalhes-extra box-saida">
               <div class="extra-campo">
                 <label>Destino / Para onde sai (opcional)</label>
-                <input type="text" id="dest-${index}" placeholder="Ex: CD, Box, Cliente...">
+                <input type="text" id="dest-${index}" list="listaDestinos" placeholder="Ex: CD, Box, Cliente..." oninput="this.dataset.editadoManual='1'">
               </div>
             </div>
           </div>`;
@@ -517,9 +744,9 @@
       if (en) en.value = "";
       if (sa) sa.value = "";
       if (r) r.value = "";
-      if (forn) forn.value = "";
-      if (nf) nf.value = "";
-      if (dest) dest.value = "";
+      if (forn) { forn.value = ""; forn.dataset.editadoManual = ""; }
+      if (nf) { nf.value = ""; nf.dataset.editadoManual = ""; }
+      if (dest) { dest.value = ""; dest.dataset.editadoManual = ""; }
       if (extraEnt) extraEnt.classList.remove('visivel');
       if (extraSai) extraSai.classList.remove('visivel');
 
@@ -530,6 +757,10 @@
       const row = document.getElementById(`row-${index}`);
       if (row) row.classList.remove('item-preenchido');
     });
+
+    if (document.getElementById('padraoFornecedor')) document.getElementById('padraoFornecedor').value = "";
+    if (document.getElementById('padraoNF')) document.getElementById('padraoNF').value = "";
+    if (document.getElementById('padraoDestino')) document.getElementById('padraoDestino').value = "";
 
     document.getElementById('obsGeral').value = "";
     document.getElementById('inputBusca').value = "";
@@ -582,6 +813,7 @@
         throw new Error(resultado.mensagem);
       }
 
+      salvarHistoricoExtras(itensColetados);
       return true;
     } catch (err) {
       alert("❌ Erro ao salvar na planilha: " + err.message);
