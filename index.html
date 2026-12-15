@@ -341,13 +341,44 @@
 </div>
 
 <script>
-  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzEwND0LXZKrRnfgnVxs-iU6XWhnWSR1o8OfTQSVhC1PkKDKqBnAPhD1pHbiJbYv3CL/exec";
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzfVFZ14_CR_yPnytiSSBJYhdJLAU7wv7Kds65xlcP8v0bJqU3Yvlp-K1O0b4s-K-0E/exec";
   const STORAGE_KEY_EXTRAS = "colmeia_historico_extras_v1";
+  const STORAGE_KEY_LOTE_ATIVO = "colmeia_lote_ativo_v1";
 
   let dadosProdutos = [];
   let itensColetados = [];
   let mensagemFinal = "";
   let salvando = false;
+
+  function gerarAssinaturaItens(itens, conferente, obs) {
+    return JSON.stringify({ conferente, obs, itens });
+  }
+
+  function obterOuCriarLoteId(assinaturaAtual) {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY_LOTE_ATIVO);
+      if (raw) {
+        const salvo = JSON.parse(raw);
+        if (salvo && salvo.loteId && salvo.assinatura === assinaturaAtual) {
+          return salvo.loteId;
+        }
+      }
+      const novoLoteId = "LOTE_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      sessionStorage.setItem(STORAGE_KEY_LOTE_ATIVO, JSON.stringify({
+        loteId: novoLoteId,
+        assinatura: assinaturaAtual
+      }));
+      return novoLoteId;
+    } catch (e) {
+      return "LOTE_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+    }
+  }
+
+  function limparLoteAtivo() {
+    try {
+      sessionStorage.removeItem(STORAGE_KEY_LOTE_ATIVO);
+    } catch (e) {}
+  }
 
   function carregarHistoricoExtras() {
     try {
@@ -766,6 +797,7 @@
     document.getElementById('inputBusca').value = "";
     document.getElementById('selectConferente').value = "";
     itensColetados = [];
+    limparLoteAtivo();
 
     document.querySelector('.scrollable-content').scrollTop = 0;
     mudarAba('estoque');
@@ -778,7 +810,7 @@
   }
 
   async function salvarNaPlanilha() {
-    if (salvando) return;
+    if (salvando) return false;
     salvando = true;
 
     const btnPlanilha = document.getElementById('btnSalvarPlanilha');
@@ -791,12 +823,18 @@
     btnPlanilha.innerText = "⏳ Salvando...";
 
     try {
+      const conferenteAtual = document.getElementById('selectConferente').value;
+      const obsAtual = document.getElementById('obsGeral').value.trim();
+      const assinatura = gerarAssinaturaItens(itensColetados, conferenteAtual, obsAtual);
+      const loteId = obterOuCriarLoteId(assinatura);
+
       const payload = {
         acao: "salvar",
+        loteId: loteId,
         dataHora: document.getElementById('dataHoraAtual').innerText,
         dataISO: obterDataISO(),
-        conferente: document.getElementById('selectConferente').value,
-        observacao: document.getElementById('obsGeral').value.trim(),
+        conferente: conferenteAtual,
+        observacao: obsAtual,
         itens: itensColetados
       };
 
@@ -814,9 +852,10 @@
       }
 
       salvarHistoricoExtras(itensColetados);
+      limparLoteAtivo();
       return true;
     } catch (err) {
-      alert("❌ Erro ao salvar na planilha: " + err.message);
+      alert("❌ Erro ao salvar na planilha: " + err.message + "\n\nSe já tiver salvo antes de dar erro, o sistema não vai duplicar ao tentar novamente.");
       return false;
     } finally {
       salvando = false;
