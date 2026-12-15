@@ -42,7 +42,7 @@
     }
 
     .container {
-      max-width: 980px;
+      max-width: 1120px;
       margin: 14px auto;
       padding: 0 12px;
     }
@@ -180,11 +180,12 @@
       background: rgba(0,0,0,0.65);
       z-index: 200;
       padding: 16px;
+      overflow-y: auto;
     }
     .modal-content {
       background: white;
-      max-width: 420px;
-      margin: 8% auto;
+      max-width: 440px;
+      margin: 4% auto;
       padding: 16px;
       border-radius: 10px;
     }
@@ -255,8 +256,8 @@
         <input type="text" id="filtroConferente" placeholder="Ex: MARCELO">
       </div>
       <div>
-        <label for="filtroBusca">Produto / Código</label>
-        <input type="text" id="filtroBusca" placeholder="Ex: BANANA ou 107" oninput="renderizarTabela()">
+        <label for="filtroBusca">Produto / Fornecedor / NF / Destino</label>
+        <input type="text" id="filtroBusca" placeholder="Buscar..." oninput="renderizarTabela()">
       </div>
     </div>
 
@@ -298,12 +299,15 @@
             <th>Produto</th>
             <th>Tipo</th>
             <th>Qtd.</th>
+            <th>Fornecedor</th>
+            <th>Nº NF</th>
+            <th>Destino</th>
             <th>Obs.</th>
             <th class="col-acoes">Ações</th>
           </tr>
         </thead>
         <tbody id="corpoTabela">
-          <tr><td colspan="8" style="text-align:center;">⏳ Carregando lançamentos do dia...</td></tr>
+          <tr><td colspan="11" style="text-align:center;">⏳ Carregando lançamentos do dia...</td></tr>
         </tbody>
       </table>
     </div>
@@ -337,6 +341,18 @@
       <input type="number" step="any" min="0" id="editQuantidade">
     </div>
     <div class="campo-modal">
+      <label>Fornecedor</label>
+      <input type="text" id="editFornecedor" placeholder="Opcional">
+    </div>
+    <div class="campo-modal">
+      <label>Nº Nota Fiscal</label>
+      <input type="text" id="editNotaFiscal" placeholder="Opcional">
+    </div>
+    <div class="campo-modal">
+      <label>Destino / Para onde sai</label>
+      <input type="text" id="editDestino" placeholder="Opcional">
+    </div>
+    <div class="campo-modal">
       <label>Observação</label>
       <input type="text" id="editObservacao">
     </div>
@@ -348,7 +364,7 @@
 </div>
 
 <script>
-  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwAmHyDeg0xwEkD7yPBOJqUKXIvQ8KJIMhOs6u0dsvNVu77rGC1eD3OL7J5WAzI3XWj/exec";
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzw36Cr3aLIyerDonbi7VeFEiA3Te9KxRiLIHhzzzNOgFdEvfczUpOb_9yEGdkby55F/exec";
   let lancamentosCarregados = [];
 
   function hojeISO() {
@@ -375,7 +391,7 @@
 
   async function buscarLancamentos() {
     const tbody = document.getElementById('corpoTabela');
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">⏳ Consultando planilha...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;">⏳ Consultando planilha...</td></tr>';
 
     const params = new URLSearchParams({
       get: "lancamentos",
@@ -400,7 +416,7 @@
       lancamentosCarregados = data.lancamentos || [];
       renderizarTabela();
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#d32f2f;">⚠️ Erro ao carregar lançamentos: ${err.message}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; color:#d32f2f;">⚠️ Erro ao carregar lançamentos: ${err.message}</td></tr>`;
     }
   }
 
@@ -412,6 +428,9 @@
       (item.codigo && item.codigo.toLowerCase().includes(busca)) ||
       (item.produto && item.produto.toLowerCase().includes(busca)) ||
       (item.conferente && item.conferente.toLowerCase().includes(busca)) ||
+      (item.fornecedor && item.fornecedor.toLowerCase().includes(busca)) ||
+      (item.notaFiscal && item.notaFiscal.toLowerCase().includes(busca)) ||
+      (item.destino && item.destino.toLowerCase().includes(busca)) ||
       (item.observacao && item.observacao.toLowerCase().includes(busca))
     );
   }
@@ -443,7 +462,7 @@
 
     const tbody = document.getElementById('corpoTabela');
     if (lista.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">Nenhum lançamento encontrado para o filtro selecionado.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;">Nenhum lançamento encontrado para o filtro selecionado.</td></tr>';
       return;
     }
 
@@ -457,6 +476,9 @@
           <td>${item.produto}</td>
           <td><span class="badge ${classeTipo}">${item.tipo}</span></td>
           <td><b>${item.quantidade}</b></td>
+          <td>${item.fornecedor || "-"}</td>
+          <td>${item.notaFiscal || "-"}</td>
+          <td>${item.destino || "-"}</td>
           <td>${item.observacao || "-"}</td>
           <td class="col-acoes" style="white-space:nowrap;">
             <button class="btn-editar" onclick="abrirModalEditar('${item.id}')">✏️</button>
@@ -476,6 +498,9 @@
     document.getElementById('editConferente').value = item.conferente;
     document.getElementById('editTipo').value = item.tipo;
     document.getElementById('editQuantidade').value = item.quantidade;
+    document.getElementById('editFornecedor').value = item.fornecedor || "";
+    document.getElementById('editNotaFiscal').value = item.notaFiscal || "";
+    document.getElementById('editDestino').value = item.destino || "";
     document.getElementById('editObservacao').value = item.observacao || "";
     document.getElementById('modalEditar').style.display = 'block';
   }
@@ -496,6 +521,9 @@
         conferente: document.getElementById('editConferente').value.trim(),
         tipo: document.getElementById('editTipo').value,
         quantidade: Number(document.getElementById('editQuantidade').value) || 0,
+        fornecedor: document.getElementById('editFornecedor').value.trim(),
+        notaFiscal: document.getElementById('editNotaFiscal').value.trim(),
+        destino: document.getElementById('editDestino').value.trim(),
         observacao: document.getElementById('editObservacao').value.trim()
       };
 
@@ -553,10 +581,21 @@
 
       const chave = `${item.codigo} | ${item.produto}`;
       if (!porProduto[chave]) {
-        porProduto[chave] = { Estoque: 0, Entrada: 0, "Saída": 0, "Reposição": 0, Quebra: 0 };
+        porProduto[chave] = {
+          Estoque: 0, Entrada: 0, "Saída": 0, "Reposição": 0, Quebra: 0,
+          detalhes: []
+        };
       }
       if (porProduto[chave][t] !== undefined) {
         porProduto[chave][t] += qtd;
+      }
+
+      const extras = [];
+      if (item.fornecedor) extras.push(`Forn: ${item.fornecedor}`);
+      if (item.notaFiscal) extras.push(`NF: ${item.notaFiscal}`);
+      if (item.destino) extras.push(`Destino: ${item.destino}`);
+      if (extras.length > 0) {
+        porProduto[chave].detalhes.push(`${t} (${qtd}) -> ${extras.join(" | ")}`);
       }
     });
 
@@ -580,6 +619,11 @@
       if (p["Reposição"] > 0) partes.push(`Reposição: ${p["Reposição"]}`);
       if (p.Quebra > 0) partes.push(`Quebra: ${p.Quebra}`);
       txt += `${chave}\n  ${partes.join(" | ")}\n`;
+      if (p.detalhes.length > 0) {
+        p.detalhes.forEach(d => {
+          txt += `    • ${d}\n`;
+        });
+      }
     });
 
     document.getElementById('textoRelatorio').innerText = txt;
