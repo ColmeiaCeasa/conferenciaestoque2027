@@ -89,9 +89,12 @@
 
     .item-row {
       background: white; border-radius: 6px; margin-bottom: 4px; padding: 6px 10px;
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; flex-direction: column;
       box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background 0.2s;
       font-size: 13px;
+    }
+    .item-top {
+      display: flex; justify-content: space-between; align-items: center; width: 100%;
     }
 
     .item-preenchido { background: #e8f5e9 !important; border: 1px solid #25D366; }
@@ -101,6 +104,40 @@
     .input-box { display: flex; flex-direction: column; align-items: center; }
     .input-box label { font-size: 9px; color: #888; text-transform: uppercase; font-weight: bold; margin-bottom: 2px; }
     input[type="number"] { width: 65px; padding: 5px; border: 1px solid #ddd; border-radius: 5px; text-align: center; font-size: 14px; transition: 0.3s; }
+
+    .detalhes-extra {
+      display: none;
+      width: 100%;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed #cbd5e1;
+      gap: 6px;
+    }
+    .detalhes-extra.visivel {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .extra-campo {
+      flex: 1 1 130px;
+      display: flex;
+      flex-direction: column;
+    }
+    .extra-campo label {
+      font-size: 9px;
+      font-weight: bold;
+      color: #555;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .extra-campo input {
+      width: 100%;
+      padding: 5px 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 12px;
+      background: #fff;
+      box-sizing: border-box;
+    }
 
     .footer-fixed {
       position: fixed; bottom: 0; width: 100%;
@@ -212,7 +249,7 @@
 </div>
 
 <script>
-  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwAmHyDeg0xwEkD7yPBOJqUKXIvQ8KJIMhOs6u0dsvNVu77rGC1eD3OL7J5WAzI3XWj/exec";
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzEwND0LXZKrRnfgnVxs-iU6XWhnWSR1o8OfTQSVhC1PkKDKqBnAPhD1pHbiJbYv3CL/exec";
 
   let dadosProdutos = [];
   let itensColetados = [];
@@ -260,6 +297,16 @@
       qbrInput.classList.add('input-quebra-ativa');
     } else {
       qbrInput.classList.remove('input-quebra-ativa');
+    }
+
+    const boxEntradaExtra = document.getElementById(`extra-ent-${index}`);
+    if (boxEntradaExtra) {
+      boxEntradaExtra.classList.toggle('visivel', entrada > 0);
+    }
+
+    const boxSaidaExtra = document.getElementById(`extra-sai-${index}`);
+    if (boxSaidaExtra) {
+      boxSaidaExtra.classList.toggle('visivel', saida > 0);
     }
   }
 
@@ -323,13 +370,33 @@
       dadosProdutos.forEach((p, index) => {
         htmlTemporario += `
           <div class="item-row" id="row-${index}">
-            <div style="flex:1; padding-right:5px;"><b>${p.codigo}</b><br><small style="font-size:11px; color:#555;">${p.nome}</small></div>
-            <div class="inputs-group">
-              <div class="input-box box-estoque"><label>Estoque</label><input type="number" min="0" id="estoque-${index}" oninput="checkInput(${index})" placeholder="0"></div>
-              <div class="input-box box-entrada"><label>Entrada</label><input type="number" min="0" id="ent-${index}" oninput="checkInput(${index})" placeholder="0"></div>
-              <div class="input-box box-saida"><label>Saída</label><input type="number" min="0" id="sai-${index}" oninput="checkInput(${index})" placeholder="0"></div>
-              <div class="input-box box-reposicao"><label>Reposição</label><input type="number" min="0" id="rep-${index}" oninput="checkInput(${index})" placeholder="0"></div>
-              <div class="input-box box-quebra"><label>Quebra</label><input type="number" min="0" id="qbr-${index}" oninput="checkInput(${index})" placeholder="0"></div>
+            <div class="item-top">
+              <div style="flex:1; padding-right:5px;"><b>${p.codigo}</b><br><small style="font-size:11px; color:#555;">${p.nome}</small></div>
+              <div class="inputs-group">
+                <div class="input-box box-estoque"><label>Estoque</label><input type="number" min="0" id="estoque-${index}" oninput="checkInput(${index})" placeholder="0"></div>
+                <div class="input-box box-entrada"><label>Entrada</label><input type="number" min="0" id="ent-${index}" oninput="checkInput(${index})" placeholder="0"></div>
+                <div class="input-box box-saida"><label>Saída</label><input type="number" min="0" id="sai-${index}" oninput="checkInput(${index})" placeholder="0"></div>
+                <div class="input-box box-reposicao"><label>Reposição</label><input type="number" min="0" id="rep-${index}" oninput="checkInput(${index})" placeholder="0"></div>
+                <div class="input-box box-quebra"><label>Quebra</label><input type="number" min="0" id="qbr-${index}" oninput="checkInput(${index})" placeholder="0"></div>
+              </div>
+            </div>
+
+            <div id="extra-ent-${index}" class="detalhes-extra box-entrada">
+              <div class="extra-campo">
+                <label>Fornecedor (opcional)</label>
+                <input type="text" id="forn-${index}" placeholder="Nome do fornecedor">
+              </div>
+              <div class="extra-campo">
+                <label>Nº Nota Fiscal (opcional)</label>
+                <input type="text" id="nf-${index}" placeholder="Ex: 12345">
+              </div>
+            </div>
+
+            <div id="extra-sai-${index}" class="detalhes-extra box-saida">
+              <div class="extra-campo">
+                <label>Destino / Para onde sai (opcional)</label>
+                <input type="text" id="dest-${index}" placeholder="Ex: CD, Box, Cliente...">
+              </div>
             </div>
           </div>`;
       });
@@ -369,6 +436,10 @@
       const r = Number(document.getElementById(`rep-${index}`).value || 0);
       const b = Number(document.getElementById(`qbr-${index}`).value || 0);
 
+      const fornecedor = (document.getElementById(`forn-${index}`)?.value || "").trim();
+      const notaFiscal = (document.getElementById(`nf-${index}`)?.value || "").trim();
+      const destino = (document.getElementById(`dest-${index}`)?.value || "").trim();
+
       if (e > 0 || en > 0 || sa > 0 || r > 0 || b > 0) {
         temDados = true;
         msg += `📦 *${p.nome}*\n`;
@@ -379,12 +450,30 @@
           itensColetados.push({ codigo: p.codigo, produto: p.nome, tipo: "Estoque", quantidade: e });
         }
         if (en > 0) {
-          infos.push(`Entrada: ${en}`);
-          itensColetados.push({ codigo: p.codigo, produto: p.nome, tipo: "Entrada", quantidade: en });
+          let textoEnt = `Entrada: ${en}`;
+          if (fornecedor) textoEnt += ` (Forn: ${fornecedor})`;
+          if (notaFiscal) textoEnt += ` [NF: ${notaFiscal}]`;
+          infos.push(textoEnt);
+          itensColetados.push({
+            codigo: p.codigo,
+            produto: p.nome,
+            tipo: "Entrada",
+            quantidade: en,
+            fornecedor: fornecedor,
+            notaFiscal: notaFiscal
+          });
         }
         if (sa > 0) {
-          infos.push(`Saída: ${sa}`);
-          itensColetados.push({ codigo: p.codigo, produto: p.nome, tipo: "Saída", quantidade: sa });
+          let textoSai = `Saída: ${sa}`;
+          if (destino) textoSai += ` (Destino: ${destino})`;
+          infos.push(textoSai);
+          itensColetados.push({
+            codigo: p.codigo,
+            produto: p.nome,
+            tipo: "Saída",
+            quantidade: sa,
+            destino: destino
+          });
         }
         if (r > 0) {
           infos.push(`Reposição: ${r}`);
@@ -418,11 +507,22 @@
       const sa = document.getElementById(`sai-${index}`);
       const r = document.getElementById(`rep-${index}`);
       const b = document.getElementById(`qbr-${index}`);
+      const forn = document.getElementById(`forn-${index}`);
+      const nf = document.getElementById(`nf-${index}`);
+      const dest = document.getElementById(`dest-${index}`);
+      const extraEnt = document.getElementById(`extra-ent-${index}`);
+      const extraSai = document.getElementById(`extra-sai-${index}`);
 
       if (e) e.value = "";
       if (en) en.value = "";
       if (sa) sa.value = "";
       if (r) r.value = "";
+      if (forn) forn.value = "";
+      if (nf) nf.value = "";
+      if (dest) dest.value = "";
+      if (extraEnt) extraEnt.classList.remove('visivel');
+      if (extraSai) extraSai.classList.remove('visivel');
+
       if (b) {
         b.value = "";
         b.classList.remove('input-quebra-ativa');
