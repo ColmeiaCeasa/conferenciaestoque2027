@@ -42,7 +42,7 @@
     }
 
     .container {
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 14px auto;
       padding: 0 12px;
     }
@@ -71,7 +71,7 @@
       text-transform: uppercase;
     }
 
-    input, select {
+    input[type="text"], input[type="date"], input[type="number"], select {
       width: 100%;
       padding: 8px;
       border: 1px solid #ccc;
@@ -79,10 +79,29 @@
       font-size: 13px;
     }
 
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      accent-color: #075E54;
+    }
+
     .acoes-filtro {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
+      align-items: center;
+    }
+
+    .contador-selecao {
+      font-size: 12px;
+      font-weight: bold;
+      color: #075E54;
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin-left: auto;
     }
 
     button {
@@ -134,6 +153,10 @@
       background: #f4f6f8;
       color: #333;
       font-size: 12px;
+    }
+    tr.linha-desmarcada {
+      opacity: 0.55;
+      background: #fafafa;
     }
 
     .badge {
@@ -192,7 +215,7 @@
     .campo-modal { margin-bottom: 10px; }
 
     @media print {
-      .topbar, .filtros-grid, .acoes-filtro, .no-print, .col-acoes {
+      .topbar, .filtros-grid, .acoes-filtro, .no-print, .col-acoes, .col-check {
         display: none !important;
       }
       body {
@@ -265,11 +288,12 @@
       <button class="btn-buscar" onclick="buscarLancamentos()">🔍 Consultar</button>
       <button class="btn-hoje" onclick="filtrarHoje()">📅 Lançamentos do Dia</button>
       <button class="btn-relatorio" onclick="gerarRelatorio()">📄 Gerar Relatório</button>
+      <span id="contadorSelecao" class="contador-selecao">Selecionados: 0</span>
     </div>
 
     <div id="areaRelatorio" class="relatorio-box">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <strong>📄 Relatório Consolidado</strong>
+        <strong>📄 Relatório Consolidado (Itens Selecionados)</strong>
         <div class="relatorio-acoes no-print">
           <button class="btn-hoje" onclick="copiarRelatorio()">📋 Copiar Relatório</button>
           <button class="btn-pdf" onclick="gerarPdfVisualizacao()">📥 Gerar PDF</button>
@@ -293,6 +317,9 @@
       <table>
         <thead>
           <tr>
+            <th class="col-check" title="Selecionar/desmarcar todos">
+              <input type="checkbox" id="checkTodos" checked onchange="alternarTodos(this.checked)">
+            </th>
             <th>Data/Hora</th>
             <th>Conferente</th>
             <th>Cód.</th>
@@ -307,7 +334,7 @@
           </tr>
         </thead>
         <tbody id="corpoTabela">
-          <tr><td colspan="11" style="text-align:center;">⏳ Carregando lançamentos do dia...</td></tr>
+          <tr><td colspan="12" style="text-align:center;">⏳ Carregando lançamentos do dia...</td></tr>
         </tbody>
       </table>
     </div>
@@ -366,6 +393,7 @@
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzEwND0LXZKrRnfgnVxs-iU6XWhnWSR1o8OfTQSVhC1PkKDKqBnAPhD1pHbiJbYv3CL/exec";
   let lancamentosCarregados = [];
+  let idsSelecionados = new Set();
 
   function hojeISO() {
     const agora = new Date();
@@ -391,7 +419,7 @@
 
   async function buscarLancamentos() {
     const tbody = document.getElementById('corpoTabela');
-    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;">⏳ Consultando planilha...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">⏳ Consultando planilha...</td></tr>';
 
     const params = new URLSearchParams({
       get: "lancamentos",
@@ -414,9 +442,11 @@
       }
 
       lancamentosCarregados = data.lancamentos || [];
+      // Por padrão, marca todos os carregados
+      idsSelecionados = new Set(lancamentosCarregados.map(item => item.id));
       renderizarTabela();
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; color:#d32f2f;">⚠️ Erro ao carregar lançamentos: ${err.message}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; color:#d32f2f;">⚠️ Erro ao carregar lançamentos: ${err.message}</td></tr>`;
     }
   }
 
@@ -433,6 +463,45 @@
       (item.destino && item.destino.toLowerCase().includes(busca)) ||
       (item.observacao && item.observacao.toLowerCase().includes(busca))
     );
+  }
+
+  function obterSelecionadosFiltrados() {
+    return obterFiltradosLocalmente().filter(item => idsSelecionados.has(item.id));
+  }
+
+  function alternarSelecaoItem(id, marcado) {
+    if (marcado) {
+      idsSelecionados.add(id);
+    } else {
+      idsSelecionados.delete(id);
+    }
+    const tr = document.getElementById(`tr-${id}`);
+    if (tr) {
+      tr.classList.toggle('linha-desmarcada', !marcado);
+    }
+    atualizarEstadoCheckTodos();
+  }
+
+  function alternarTodos(marcado) {
+    const lista = obterFiltradosLocalmente();
+    lista.forEach(item => {
+      if (marcado) idsSelecionados.add(item.id);
+      else idsSelecionados.delete(item.id);
+    });
+    renderizarTabela();
+  }
+
+  function atualizarEstadoCheckTodos() {
+    const lista = obterFiltradosLocalmente();
+    const checkTodos = document.getElementById('checkTodos');
+    const qtdSel = lista.filter(item => idsSelecionados.has(item.id)).length;
+
+    document.getElementById('contadorSelecao').innerText = `Selecionados: ${qtdSel} de ${lista.length}`;
+
+    if (checkTodos) {
+      checkTodos.checked = lista.length > 0 && qtdSel === lista.length;
+      checkTodos.indeterminate = qtdSel > 0 && qtdSel < lista.length;
+    }
   }
 
   function atualizarResumo(lista) {
@@ -459,17 +528,22 @@
   function renderizarTabela() {
     const lista = obterFiltradosLocalmente();
     atualizarResumo(lista);
+    atualizarEstadoCheckTodos();
 
     const tbody = document.getElementById('corpoTabela');
     if (lista.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;">Nenhum lançamento encontrado para o filtro selecionado.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">Nenhum lançamento encontrado para o filtro selecionado.</td></tr>';
       return;
     }
 
     tbody.innerHTML = lista.map(item => {
       const classeTipo = `tipo-${(item.tipo || '').toLowerCase()}`;
+      const checked = idsSelecionados.has(item.id);
       return `
-        <tr>
+        <tr id="tr-${item.id}" class="${checked ? '' : 'linha-desmarcada'}">
+          <td class="col-check">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="alternarSelecaoItem('${item.id}', this.checked)">
+          </td>
           <td>${item.dataHora}</td>
           <td>${item.conferente}</td>
           <td><b>${item.codigo}</b></td>
@@ -558,6 +632,7 @@
       const data = JSON.parse(await resp.text());
       if (data.status === "erro") throw new Error(data.mensagem);
 
+      idsSelecionados.delete(id);
       await buscarLancamentos();
       alert("🗑️ Lançamento excluído!");
     } catch (err) {
@@ -566,7 +641,12 @@
   }
 
   function gerarRelatorio() {
-    const lista = obterFiltradosLocalmente();
+    const lista = obterSelecionadosFiltrados();
+    if (lista.length === 0) {
+      alert("⚠️ Selecione ao menos um item na caixa de seleção para gerar o relatório.");
+      return false;
+    }
+
     const dIni = document.getElementById('dataInicio').value || "-";
     const dFim = document.getElementById('dataFim').value || "-";
     const tipo = document.getElementById('filtroTipo').value;
@@ -601,7 +681,7 @@
 
     let txt = `RELATÓRIO DE LANÇAMENTOS - COLMÉIA\n`;
     txt += `Período: ${dIni} a ${dFim} | Tipo: ${tipo}\n`;
-    txt += `Total de registros: ${lista.length}\n`;
+    txt += `Itens selecionados: ${lista.length}\n`;
     txt += `----------------------------------------\n`;
     txt += `TOTAIS POR TIPO:\n`;
     Object.keys(totaisTipo).forEach(k => {
@@ -628,12 +708,14 @@
 
     document.getElementById('textoRelatorio').innerText = txt;
     document.getElementById('areaRelatorio').style.display = 'block';
+    return true;
   }
 
   function gerarPdfVisualizacao() {
     const area = document.getElementById('areaRelatorio');
     if (area.style.display === 'none' || !document.getElementById('textoRelatorio').innerText.trim()) {
-      gerarRelatorio();
+      const ok = gerarRelatorio();
+      if (!ok) return;
     }
     window.print();
   }
