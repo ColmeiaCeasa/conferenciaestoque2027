@@ -288,12 +288,13 @@
       <button class="btn-buscar" onclick="buscarLancamentos()">🔍 Consultar</button>
       <button class="btn-hoje" onclick="filtrarHoje()">📅 Lançamentos do Dia</button>
       <button class="btn-relatorio" onclick="gerarRelatorio()">📄 Gerar Relatório</button>
+      <button id="btnMostrarTodos" class="btn-hoje" style="display:none;" onclick="mostrarTodosFiltrados()">↩️ Mostrar Todos Filtrados</button>
       <span id="contadorSelecao" class="contador-selecao">Selecionados: 0</span>
     </div>
 
     <div id="areaRelatorio" class="relatorio-box">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <strong>📄 Relatório Consolidado (Itens Selecionados)</strong>
+        <strong>📄 Relatório Consolidado (Apenas Itens Selecionados)</strong>
         <div class="relatorio-acoes no-print">
           <button class="btn-hoje" onclick="copiarRelatorio()">📋 Copiar Relatório</button>
           <button class="btn-pdf" onclick="gerarPdfVisualizacao()">📥 Gerar PDF</button>
@@ -394,6 +395,7 @@
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzEwND0LXZKrRnfgnVxs-iU6XWhnWSR1o8OfTQSVhC1PkKDKqBnAPhD1pHbiJbYv3CL/exec";
   let lancamentosCarregados = [];
   let idsSelecionados = new Set();
+  let exibirApenasSelecionados = false;
 
   function hojeISO() {
     const agora = new Date();
@@ -410,6 +412,8 @@
   }
 
   function filtrarHoje() {
+    exibirApenasSelecionados = false;
+    document.getElementById('btnMostrarTodos').style.display = 'none';
     definirDatasHoje();
     document.getElementById('filtroTipo').value = 'todos';
     document.getElementById('filtroConferente').value = '';
@@ -420,6 +424,9 @@
   async function buscarLancamentos() {
     const tbody = document.getElementById('corpoTabela');
     tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">⏳ Consultando planilha...</td></tr>';
+    exibirApenasSelecionados = false;
+    document.getElementById('btnMostrarTodos').style.display = 'none';
+    document.getElementById('areaRelatorio').style.display = 'none';
 
     const params = new URLSearchParams({
       get: "lancamentos",
@@ -442,7 +449,6 @@
       }
 
       lancamentosCarregados = data.lancamentos || [];
-      // Por padrão, marca todos os carregados
       idsSelecionados = new Set(lancamentosCarregados.map(item => item.id));
       renderizarTabela();
     } catch (err) {
@@ -452,21 +458,35 @@
 
   function obterFiltradosLocalmente() {
     const busca = document.getElementById('filtroBusca').value.trim().toLowerCase();
-    if (!busca) return lancamentosCarregados;
+    let base = lancamentosCarregados;
 
-    return lancamentosCarregados.filter(item =>
-      (item.codigo && item.codigo.toLowerCase().includes(busca)) ||
-      (item.produto && item.produto.toLowerCase().includes(busca)) ||
-      (item.conferente && item.conferente.toLowerCase().includes(busca)) ||
-      (item.fornecedor && item.fornecedor.toLowerCase().includes(busca)) ||
-      (item.notaFiscal && item.notaFiscal.toLowerCase().includes(busca)) ||
-      (item.destino && item.destino.toLowerCase().includes(busca)) ||
-      (item.observacao && item.observacao.toLowerCase().includes(busca))
-    );
+    if (busca) {
+      base = base.filter(item =>
+        (item.codigo && item.codigo.toLowerCase().includes(busca)) ||
+        (item.produto && item.produto.toLowerCase().includes(busca)) ||
+        (item.conferente && item.conferente.toLowerCase().includes(busca)) ||
+        (item.fornecedor && item.fornecedor.toLowerCase().includes(busca)) ||
+        (item.notaFiscal && item.notaFiscal.toLowerCase().includes(busca)) ||
+        (item.destino && item.destino.toLowerCase().includes(busca)) ||
+        (item.observacao && item.observacao.toLowerCase().includes(busca))
+      );
+    }
+
+    if (exibirApenasSelecionados) {
+      return base.filter(item => idsSelecionados.has(item.id));
+    }
+
+    return base;
   }
 
   function obterSelecionadosFiltrados() {
     return obterFiltradosLocalmente().filter(item => idsSelecionados.has(item.id));
+  }
+
+  function mostrarTodosFiltrados() {
+    exibirApenasSelecionados = false;
+    document.getElementById('btnMostrarTodos').style.display = 'none';
+    renderizarTabela();
   }
 
   function alternarSelecaoItem(id, marcado) {
@@ -646,6 +666,10 @@
       alert("⚠️ Selecione ao menos um item na caixa de seleção para gerar o relatório.");
       return false;
     }
+
+    exibirApenasSelecionados = true;
+    document.getElementById('btnMostrarTodos').style.display = 'inline-block';
+    renderizarTabela();
 
     const dIni = document.getElementById('dataInicio').value || "-";
     const dFim = document.getElementById('dataFim').value || "-";
