@@ -157,12 +157,17 @@
       padding: 12px;
       margin-top: 12px;
     }
+    .relatorio-acoes {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .relatorio-texto {
       white-space: pre-wrap;
       font-family: monospace;
       font-size: 12px;
       background: white;
-      padding: 10px;
+      padding: 12px;
       border-radius: 6px;
       border: 1px solid #ddd;
       margin-top: 8px;
@@ -186,12 +191,26 @@
     .campo-modal { margin-bottom: 10px; }
 
     @media print {
-      .topbar, .card-filtros, .acoes-filtro, .col-acoes, .no-print {
+      .topbar, .card-filtros, .card-tabela, .no-print {
         display: none !important;
       }
-      body { background: white; padding: 0; }
-      .card { box-shadow: none; border: 1px solid #ddd; }
-      .relatorio-box { display: block !important; }
+      body { background: white; padding: 0; margin: 0; }
+      .container { max-width: 100%; margin: 0; padding: 0; }
+      .card { box-shadow: none; border: none; padding: 0; margin: 0; }
+      .relatorio-box {
+        display: block !important;
+        border: none;
+        background: white;
+        padding: 0;
+        margin: 0;
+      }
+      .relatorio-texto {
+        border: none;
+        padding: 0;
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.45;
+      }
     }
   </style>
 </head>
@@ -238,19 +257,21 @@
       <button class="btn-buscar" onclick="buscarLancamentos()">🔍 Consultar</button>
       <button class="btn-hoje" onclick="filtrarHoje()">📅 Lançamentos do Dia</button>
       <button class="btn-relatorio" onclick="gerarRelatorio()">📄 Gerar Relatório</button>
-      <button class="btn-imprimir" onclick="window.print()">🖨️ Imprimir / PDF</button>
     </div>
 
     <div id="areaRelatorio" class="relatorio-box">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <strong>📄 Relatório Consolidado</strong>
-        <button class="btn-hoje no-print" onclick="copiarRelatorio()">📋 Copiar Relatório</button>
+        <div class="relatorio-acoes no-print">
+          <button class="btn-hoje" onclick="copiarRelatorio()">📋 Copiar Relatório</button>
+          <button class="btn-imprimir" onclick="imprimirRelatorio()">🖨️ Imprimir Relatório</button>
+        </div>
       </div>
       <div id="textoRelatorio" class="relatorio-texto"></div>
     </div>
   </div>
 
-  <div class="card">
+  <div class="card card-tabela">
     <div class="resumo-cards">
       <div class="resumo-box"><span>Registros</span><strong id="totRegistros">0</strong></div>
       <div class="resumo-box"><span>Estoque</span><strong id="totEstoque">0</strong></div>
@@ -556,6 +577,14 @@
 
     document.getElementById('textoRelatorio').innerText = txt;
     document.getElementById('areaRelatorio').style.display = 'block';
+  }
+
+  function imprimirRelatorio() {
+    const area = document.getElementById('areaRelatorio');
+    if (area.style.display === 'none' || !document.getElementById('textoRelatorio').innerText.trim()) {
+      gerarRelatorio();
+    }
+    window.print();
   }
 
   function copiarRelatorio() {
